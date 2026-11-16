@@ -3,10 +3,30 @@ import random
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import accuracy_score
+
+try:
+    import xgboost as xgb
+    _has_xgboost = True
+except Exception:
+    xgb = None
+    _has_xgboost = False
 
 from folktables import ACSDataSource, generate_categories, ACSTravelTime, ACSEmployment, ACSIncome
-from aif360.datasets import CompasDataset
+
+# A importação de `aif360.datasets` pode falhar em ambientes sem AIF360/TensorFlow
+# ou quando há incompatibilidades binárias (ex: NumPy 2 vs módulos compilados contra 1.x).
+# Fazemos a importação de forma segura e expomos uma flag.
+try:
+    from aif360.datasets import CompasDataset
+    _has_aif360_datasets = True
+except Exception:
+    CompasDataset = None
+    _has_aif360_datasets = False
 
 def fairness_metrics(clf, data, label, z, fairness_type):
     """
@@ -85,10 +105,10 @@ def fairness_metrics(clf, data, label, z, fairness_type):
         EERs = []
         for z_value in range(num_groups):
             z_mask = (z == z_value)
-            Pr_yhat_y_z = np.sum((label != y_hat)[z_0_mask]) / np.sum(z_mask)
+            Pr_yhat_y_z = np.sum((label != y_hat)[z_mask]) / np.sum(z_mask)
             EERs.append(Pr_yhat_y_z)
-            
-        max_group, min_group = np.argmax(FDRs), np.argmin(FDRs)
+
+        max_group, min_group = np.argmax(EERs), np.argmin(EERs)
         target_groups = [(0, max_group), (1, max_group)]
         metric = EERs[max_group] - EERs[min_group]
 
@@ -156,6 +176,23 @@ def load_dataset(dataset_type):
     """
         Load dataset from Folktables and AIF360.
     """
+    if dataset_type == "COMPAS":
+        from compas_loader import load_compas
+
+        data, label, z = load_compas(verbose=True)
+        group_names = ["Other-0", "Other-1", "African-American-0", "African-American-1"]
+        counts = []
+        for group in range(2):
+            for value in range(2):
+                counts.append(int(((z == group) & (label == value)).sum()))
+        train_data_num = counts
+        test_data_num = counts
+        un_data_num = counts
+        val_data_num = counts
+        return (
+            data, label, z, group_names,
+            train_data_num, test_data_num, un_data_num, val_data_num,
+        )
     scaler = StandardScaler()
 
     if dataset_type == "TravelTime":
@@ -268,14 +305,89 @@ def load_dataset(dataset_type):
         
     return data, label, z, group_names, train_data_num, test_data_num, un_data_num, val_data_num
     
-def model_training(x_train, y_train, x_val, y_val, ml_method):
+def model_training(x_train, y_train, x_val, y_val, ml_method, sample_weight=None):
     """
-        Trains ML models.
+        Trains ML models. Wraps the classifier in a pipeline with StandardScaler
+        so that raw feature matrices can be passed at predict/score time without
+        manual scaling. Also increases `max_iter` for logistic regression to
+        avoid convergence warnings on larger datasets.
+
+        sample_weight: array opcional de pesos por amostra para treino ponderado
+        (usado pela SampleWeightPolicy para corrigir desbalanceamento demográfico).
     """
+    imputer = SimpleImputer(strategy='median')
     if ml_method == "lr":
-        model = LogisticRegression(solver='lbfgs', C=1).fit(x_train, y_train)
-    elif ml_method == "nn":        
-        model = MLPClassifier(learning_rate_init=0.0001, hidden_layer_sizes=(10), random_state=seed).fit(x_train, y_train)
+        clf = LogisticRegression(solver='lbfgs', C=1, max_iter=500)
+        model = make_pipeline(imputer, StandardScaler(), clf)
+        if sample_weight is not None:
+            model.fit(x_train, y_train, logisticregression__sample_weight=sample_weight)
+        else:
+            model.fit(x_train, y_train)
+    elif ml_method == "nn":
+        clf = MLPClassifier(learning_rate_init=0.0001, hidden_layer_sizes=(10,), random_state=42, max_iter=300)
+        model = make_pipeline(imputer, StandardScaler(), clf)
+        if sample_weight is not None:
+            model.fit(x_train, y_train, mlpclassifier__sample_weight=sample_weight)
+        else:
+            model.fit(x_train, y_train)
+    elif ml_method == "rf":
+        clf = RandomForestClassifier(
+            n_estimators=300,
+            random_state=42,
+            n_jobs=-1,
+            class_weight='balanced_subsample'
+        )
+        model = make_pipeline(imputer, clf)
+        if sample_weight is not None:
+            model.fit(x_train, y_train, randomforestclassifier__sample_weight=sample_weight)
+        else:
+            model.fit(x_train, y_train)
+    elif ml_method == "xgb":
+        if not _has_xgboost:
+            raise ValueError(
+                "Unknown ml_method: xgb (xgboost package not installed). "
+                "Install with: pip install xgboost"
+            )
+        class _XGBBinaryWrapper:
+            """Wrapper mínimo para manter API fit/predict/score usada no projeto.
+
+            Evita dependência da API sklearn do xgboost, que pode quebrar em
+            ambientes com versões incompatíveis de scikit-learn/xgboost.
+            """
+            def __init__(self):
+                self.imputer = SimpleImputer(strategy='median')
+                self.booster = None
+                self.params = {
+                    'objective': 'binary:logistic',
+                    'eval_metric': 'logloss',
+                    'eta': 0.05,
+                    'max_depth': 6,
+                    'subsample': 0.9,
+                    'colsample_bytree': 0.9,
+                    'seed': 42,
+                    'nthread': -1,
+                }
+                self.num_boost_round = 300
+
+            def fit(self, X, y, sample_weight=None):
+                X_imp = self.imputer.fit_transform(X)
+                dtrain = xgb.DMatrix(X_imp, label=y, weight=sample_weight)
+                self.booster = xgb.train(self.params, dtrain, num_boost_round=self.num_boost_round)
+                return self
+
+            def predict(self, X):
+                X_imp = self.imputer.transform(X)
+                dtest = xgb.DMatrix(X_imp)
+                proba = self.booster.predict(dtest)
+                return (proba >= 0.5).astype(int)
+
+            def score(self, X, y):
+                pred = self.predict(X)
+                return accuracy_score(y, pred)
+
+        model = _XGBBinaryWrapper().fit(x_train, y_train, sample_weight=sample_weight)
+    else:
+        raise ValueError(f"Unknown ml_method: {ml_method}")
     return model
 
 def random_shuffle(data, label, z, seed):
