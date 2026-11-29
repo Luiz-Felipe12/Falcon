@@ -35,7 +35,7 @@ def split_data(seed, num_samples):
         X, y, z = load_compas(
             num_samples=num_samples,
             rng=np.random.default_rng(context.sample()),
-            verbose=False,
+            verbose=True,
         )
     split_seed = context.split()
     X_train, X_temp, y_train, y_temp, z_train, z_temp = train_test_split(
@@ -82,7 +82,12 @@ def static_reference(seed, split, method):
 
 def run_one(seed, split, method, variant, n_iters, static_best, static_none, static_top2):
     from reward_ablation_round2.run_round2 import _run_one
-    rows = _run_one(seed, split, method, variant, n_iters, static_best, static_none, static_top2)
+    context = SeedContext(seed)
+    with context.global_numpy(context.repetition):
+        rows = _run_one(
+            seed, split, method, variant, n_iters,
+            static_best, static_none, static_top2,
+        )
     for row in rows:
         row["dataset"] = DATASET
         row["baseline_dp_gap_pp"] = 100.0 * (1.0 - static_none["test_fairness"])

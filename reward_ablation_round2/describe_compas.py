@@ -53,7 +53,7 @@ def main():
         f"- Classe favorável: `{summary['favorable_class']}` ({summary['favorable_class_description']}).",
         "- Atributo sensível: `race`; grupo 1 = African-American e grupo 0 = Other.",
         "",
-        "| Grupo | n | Proporção | Taxa do rótulo (y=1) | Taxa favorável (y=0) |",
+        "| Grupo | n | Proporção | Taxa do rótulo (y=1) | Taxa favorável (y=1) |",
         "|---|---:|---:|---:|---:|",
     ]
     lines.extend(

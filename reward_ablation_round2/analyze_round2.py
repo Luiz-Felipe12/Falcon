@@ -2,6 +2,7 @@
 import argparse
 import contextlib
 import io
+import json
 import os
 import sys
 import numpy as np
@@ -62,6 +63,34 @@ def main():
         G=("gain_pp", "mean"), G_final=("gain_pp", "last"),
         acc_vs_none=("acc_vs_none", "mean"), top2_fraction=("static_top2", "mean"))
     metric.to_csv(os.path.join(out, "final_per_seed.csv"), index=False)
+
+    static_reference = (
+        df.groupby(["seed", "model"], as_index=False)
+        .agg(
+            static_best=("static_best", "first"),
+            static_best_val_fairness=("static_best_val_fairness", "first"),
+            static_best_test_fairness=("static_best_test_fairness", "first"),
+            static_best_test_gain_pp=("static_best_test_gain_pp", "first"),
+            baseline_dp_gap_pp=("baseline_dp_gap_pp", "first"),
+            none_test_acc=("none_test_acc", "first"),
+        )
+    )
+    static_reference.to_csv(os.path.join(out, "static_reference.csv"), index=False)
+
+    ratio = metric[metric.variant == "V0"][
+        ["seed", "model", "G"]
+    ].rename(columns={"G": "G_V0"}).merge(
+        static_reference[["seed", "model", "static_best_test_gain_pp"]],
+        on=["seed", "model"],
+        validate="one_to_one",
+    )
+    expected_per_model = len(seeds)
+    if not ratio.groupby("model").size().eq(expected_per_model).all():
+        raise ValueError(f"Tabela principal de razão deve incluir {expected_per_model} sementes por modelo")
+    ratio["paired_diff_pp"] = ratio["G_V0"] - ratio["static_best_test_gain_pp"]
+    ratio.to_csv(os.path.join(out, "ratio.csv"), index=False)
+    ratio_filtered = ratio[ratio.static_best_test_gain_pp >= 2.0].copy()
+    ratio_filtered.to_csv(os.path.join(out, "ratio_filtered.csv"), index=False)
 
     pulls = df.groupby(["seed", "model", "variant", "technique"]).size().rename("pulls").reset_index()
     pulls["fraction"] = pulls["pulls"] / pulls.groupby(["seed", "model", "variant"]).pulls.transform("sum")
@@ -124,9 +153,31 @@ def main():
         return "a escala importa" if relevant else ("equivalente" if equivalent else "inconclusivo")
 
     dataset_label = str(df["dataset"].iloc[0]).upper()
+    audit_lines = []
+    provenance_path = os.path.join(out, "compas_provenance.json")
+    if dataset_label == "COMPAS" and os.path.isfile(provenance_path):
+        with open(provenance_path, encoding="utf-8") as handle:
+            provenance = json.load(handle)
+        loader_line = provenance.get("loader_log_line")
+        if loader_line:
+            audit_lines.extend([
+                "## Log do carregador e determinismo",
+                "",
+                f"Carregador COMPAS: `{loader_line}`",
+            ])
+        determinism = provenance.get("determinism_test")
+        if determinism:
+            audit_lines.extend([
+                "",
+                "Teste de determinismo (`test_compas_determinism.py`): "
+                f"{determinism['result']}; verificou semente {determinism['seed']}, "
+                f"V0, LR e XGBoost, duas execuções por modelo, igualdade exata de "
+                "`G` e `acc_vs_none`.",
+            ])
     lines = [f"# Análise de variantes da recompensa — {dataset_label}", "",
              "## Métrica e escala fixadas antes da rodada", "",
              "G é a média, nas iterações 401–500, de 100*(test_fairness - none_test_fairness), em pontos percentuais de DP. R foi congelado em 0,288226823066.",
+             "A tabela principal da razão usa todas as 20 sementes: razão das médias G_V0/G_static e diferença pareada média, ambas com IC bootstrap de 95% (seed 20261024). A tabela filtrada por ganho estático >= 2 p.p. é apenas auxiliar e pode sofrer viés de seleção.",
              "R é a constante congelada no manifesto. V6b usa sigmoid(raw), sem truncamento em zero. V7b usa clip((raw+R)/(2R), 0, 1). O treino é refeito a cada iteração sobre os dados originais; não há acúmulo, e cada recompensa compara com o mesmo base_model.", "",
              "## Comparações pareadas", "", comparisons.to_markdown(index=False), "",
              "## Aplicação literal dos critérios", "",
@@ -136,6 +187,8 @@ def main():
              f"C3: V6b = {c3_verdict(c3_v6b)} ({fmt(c3_v6b)}); V7b = {c3_verdict(c3_v7b)} ({fmt(c3_v7b)}).", "",
              "## Limitações", "",
              f"Dataset {dataset_label}, 20 sementes (10–29), modelos lr e xgb, e as sete variantes da rodada 2. A conclusão não generaliza para outros datasets ou estados."]
+    if audit_lines:
+        lines.extend(["", *audit_lines])
     with open(os.path.join(out, "relatorio_ablacao_round2.md"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
 
