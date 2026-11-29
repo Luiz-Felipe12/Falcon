@@ -1,0 +1,18 @@
+{
+  "feature_names": [
+    "AGEP",
+    "COW",
+    "SCHL",
+    "MAR",
+    "OCCP",
+    "POBP",
+    "RELP",
+    "WKHP",
+    "SEX",
+    "RAC1P"
+  ],
+  "target_name": "PINCP",
+  "state": "CA",
+  "source_rows": 195665,
+  "removed_pincp_nonpositive": 0
+}

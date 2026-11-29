@@ -1,0 +1,6 @@
+dataset_name,ml_method,n_tecnicas,"rho(Δb, DP gap)","rho(Δb, TPR gap)","rho(Δb, FPR gap)","rho(Δb, |benefit gap|)",top_DP,top_Δb
+employment,lr,7,0.8928571428571429,0.8214285714285715,0.7142857142857144,0.8928571428571429,None,None
+employment,xgb,7,1.0,1.0,0.8928571428571429,1.0,None,None
+income,lr,7,0.10714285714285716,0.07142857142857144,0.5,0.8928571428571429,GroupOversample,FairDualOversample
+income,xgb,7,1.0,0.9642857142857145,1.0,1.0,GroupOversample,GroupOversample
+TODOS,-,28,0.6102900930487137,0.39244663382594414,0.599343185550082,0.996168582375479,-,-
