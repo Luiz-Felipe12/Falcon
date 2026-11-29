@@ -73,6 +73,10 @@ experiments/compas_v3/per_seed_enriched.csv
 experiments/compas_v3/__pycache__/
 experiments/*/reproduction/
 experiments/*/description/
+experiments/acsemployment/cells/
+experiments/acsemployment/logs/
+experiments/acsemployment/per_seed.csv
+experiments/acsemployment/per_seed_enriched.csv
 
 # Generated analysis artifacts outside the validated final output
 results/

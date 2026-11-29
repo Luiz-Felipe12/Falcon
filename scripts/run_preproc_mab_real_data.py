@@ -287,6 +287,8 @@ def load_acs_income(state="CA", num_samples=None):
 
 def load_acs_employment(state="CA", num_samples=None):
     print(f"[LOADING DATA] Baixando dados ACSEmployment para estado: {state}")
+    if 'RAC1P' not in ACSEmployment.features:
+        raise RuntimeError("ACSEmployment nao inclui RAC1P entre as features")
     data_source = ACSDataSource(
         survey_year='2018', horizon='1-Year', survey='person', root_dir=str(get_data_root())
     )

@@ -21,10 +21,7 @@ from reward_ablation_round2.validation import (
     read_csv_checked,
     validate_run_frame,
 )
-from reward_ablation_round2.variants import variant_names
-
 MANIFEST = load_manifest()
-VARIANTS = variant_names()
 
 def bootstrap(values, rng, n=10000):
     values = np.asarray(values, dtype=float)
@@ -36,15 +33,24 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("input_path")
     ap.add_argument("--output-dir", default=None)
+    ap.add_argument("--manifest", default=None)
     args = ap.parse_args()
+    manifest = load_manifest(args.manifest)
+    variants = list(manifest["variants"])
     out = args.output_dir or os.path.dirname(os.path.abspath(args.input_path))
     os.makedirs(out, exist_ok=True)
     df = read_csv_checked(args.input_path)
     if df.isna().any().any():
         raise ValueError("Artefato contém NaN; análise interrompida")
-    seeds = [int(seed) for seed in MANIFEST["seeds"]]
-    models = list(MANIFEST["models"])
-    validate_run_frame(df, seeds, models, VARIANTS, MANIFEST["n_iters"], require_complete=True)
+    if "dataset" in manifest and set(df["dataset"].astype(str)) != {
+        manifest["dataset"].lower().replace("acs", "")
+    }:
+        raise ValueError(
+            f"Dataset no artefato diverge do manifesto {manifest['dataset']}"
+        )
+    seeds = [int(seed) for seed in manifest["seeds"]]
+    models = list(manifest["models"])
+    validate_run_frame(df, seeds, models, variants, manifest["n_iters"], require_complete=True)
     if "none_test_acc" not in df.columns:
         none_acc = {}
         for seed, model in df[["seed", "model"]].drop_duplicates().itertuples(index=False):
@@ -58,10 +64,16 @@ def main():
     atomic_write_csv(df, os.path.join(out, "per_seed_enriched.csv"))
     df["gain_pp"] = 100.0 * (df["test_fairness"] - df["none_test_fairness"])
     df["acc_vs_none"] = df["test_acc"] - df["none_test_acc"]
-    tail = df[df.iteration.between(401, 500)].copy()
+    tail = df[df.iteration.between(max(1, manifest["n_iters"] - 99), manifest["n_iters"])].copy()
     metric = tail.groupby(["seed", "model", "variant"], as_index=False).agg(
         G=("gain_pp", "mean"), G_final=("gain_pp", "last"),
-        acc_vs_none=("acc_vs_none", "mean"), top2_fraction=("static_top2", "mean"))
+        acc_vs_none=("acc_vs_none", "mean"))
+    top2_start = max(1, manifest["n_iters"] - 49)
+    tail50 = df[df.iteration.between(top2_start, manifest["n_iters"])]
+    top2 = tail50.groupby(["seed", "model", "variant"], as_index=False).agg(
+        top2_fraction=("static_top2", "mean")
+    )
+    metric = metric.merge(top2, on=["seed", "model", "variant"], validate="one_to_one")
     metric.to_csv(os.path.join(out, "final_per_seed.csv"), index=False)
 
     static_reference = (
@@ -89,18 +101,35 @@ def main():
         raise ValueError(f"Tabela principal de razão deve incluir {expected_per_model} sementes por modelo")
     ratio["paired_diff_pp"] = ratio["G_V0"] - ratio["static_best_test_gain_pp"]
     ratio.to_csv(os.path.join(out, "ratio.csv"), index=False)
-    ratio_filtered = ratio[ratio.static_best_test_gain_pp >= 2.0].copy()
+    ratio_filtered = ratio[
+        ratio.static_best_test_gain_pp >= manifest["ratio_min_static_gain_pp"]
+    ].copy()
     ratio_filtered.to_csv(os.path.join(out, "ratio_filtered.csv"), index=False)
 
-    pulls = df.groupby(["seed", "model", "variant", "technique"]).size().rename("pulls").reset_index()
+    pull_counts = tail50.groupby(
+        ["seed", "model", "variant", "technique"]
+    ).size().rename("pulls").reset_index()
+    pull_groups = tail50[["seed", "model", "variant"]].drop_duplicates().assign(_cross=1)
+    technique_names = pd.DataFrame(
+        {"technique": sorted(df["technique"].astype(str).unique()), "_cross": 1}
+    )
+    pulls = pull_groups.merge(technique_names, on="_cross").drop(columns="_cross")
+    pulls = pulls.merge(
+        pull_counts,
+        on=["seed", "model", "variant", "technique"],
+        how="left",
+        validate="one_to_one",
+    )
+    pulls["pulls"] = pulls["pulls"].fillna(0).astype(int)
     pulls["fraction"] = pulls["pulls"] / pulls.groupby(["seed", "model", "variant"]).pulls.transform("sum")
     pulls.to_csv(os.path.join(out, "pull_fractions.csv"), index=False)
+    pulls.to_csv(os.path.join(out, "pull_fractions_last50.csv"), index=False)
 
     rng = np.random.default_rng(20261024)
     comparisons = []
     for model in sorted(metric.model.unique()):
         base = metric[(metric.variant == "V0") & (metric.model == model)].set_index("seed").G
-        for variant in VARIANTS[1:]:
+        for variant in variants[1:]:
             other = metric[(metric.variant == variant) & (metric.model == model)].set_index("seed").G
             pair = pd.concat([other.rename("other"), base.rename("v0")], axis=1).dropna()
             diff = pair.other - pair.v0
@@ -176,9 +205,10 @@ def main():
             ])
     lines = [f"# Análise de variantes da recompensa — {dataset_label}", "",
              "## Métrica e escala fixadas antes da rodada", "",
-             "G é a média, nas iterações 401–500, de 100*(test_fairness - none_test_fairness), em pontos percentuais de DP. R foi congelado em 0,288226823066.",
-             "A tabela principal da razão usa todas as 20 sementes: razão das médias G_V0/G_static e diferença pareada média, ambas com IC bootstrap de 95% (seed 20261024). A tabela filtrada por ganho estático >= 2 p.p. é apenas auxiliar e pode sofrer viés de seleção.",
-             "R é a constante congelada no manifesto. V6b usa sigmoid(raw), sem truncamento em zero. V7b usa clip((raw+R)/(2R), 0, 1). O treino é refeito a cada iteração sobre os dados originais; não há acúmulo, e cada recompensa compara com o mesmo base_model.", "",
+             f"G é a média, nas iterações {max(1, manifest['n_iters'] - 99)}–{manifest['n_iters']}, de 100*(test_fairness - none_test_fairness), em pontos percentuais de DP. R = {manifest['R']:.12f} foi calibrado em {manifest.get('R_calibrated_on', 'ACSIncome')}; recalibrado para este conjunto: {manifest.get('R_recalibrated', False)}.",
+             f"A tabela principal da razão usa todas as {len(seeds)} sementes: razão das médias G_V0/G_static e diferença pareada média, ambas com IC bootstrap de 95% (seed 20261024). A tabela filtrada por ganho estático >= {manifest['ratio_min_static_gain_pp']:g} p.p. é apenas auxiliar e pode sofrer viés de seleção.",
+             "V6b usa sigmoid(raw), sem truncamento em zero. V7b usa clip((raw+R)/(2R), 0, 1). O treino é refeito a cada iteração sobre os dados originais; não há acúmulo, e cada recompensa compara com o mesmo base_model.",
+             f"As frações de escolha por técnica e a fração top-2 usam as últimas {min(50, manifest['n_iters'])} iterações.", "",
              "## Comparações pareadas", "", comparisons.to_markdown(index=False), "",
              "## Aplicação literal dos critérios", "",
              f"C0: {'PASSA' if c0_ok else 'FALHA'} — {fmt(c0)}. V2 deve ser <= -1,0 p.p. com IC excluindo 0 em ambos os modelos.",
@@ -186,7 +216,7 @@ def main():
              f"C2: V1 = {c2_verdict(c2_v1)} ({fmt(c2_v1)}); V3a = {c2_verdict(c2_v3a)} ({fmt(c2_v3a)}).",
              f"C3: V6b = {c3_verdict(c3_v6b)} ({fmt(c3_v6b)}); V7b = {c3_verdict(c3_v7b)} ({fmt(c3_v7b)}).", "",
              "## Limitações", "",
-             f"Dataset {dataset_label}, 20 sementes (10–29), modelos lr e xgb, e as sete variantes da rodada 2. A conclusão não generaliza para outros datasets ou estados."]
+             f"Dataset {dataset_label}, {len(seeds)} sementes ({min(seeds)}–{max(seeds)}), modelos {', '.join(models)} e {len(variants)} variantes. A conclusão não generaliza para outros datasets ou estados."]
     if audit_lines:
         lines.extend(["", *audit_lines])
     with open(os.path.join(out, "relatorio_ablacao_round2.md"), "w", encoding="utf-8") as handle:

@@ -29,9 +29,14 @@ def test_generated_macro_names_have_no_digits(tmp_path):
             "model": model,
             "baseline_dp_gap_pp": 20.0,
             "static_best_test_gain_pp": 2.5,
+            "variant": variant,
+            "iteration": 500,
+            "technique": "None",
         }
         for seed in range(2)
         for model in models
+        for variant in variants
+        for iteration in range(451, 501)
     ])
     comparisons = pd.DataFrame([
         {
@@ -40,8 +45,10 @@ def test_generated_macro_names_have_no_digits(tmp_path):
             "mean_diff_pp": 0.1,
             "ci95_low_pp": -0.1,
             "ci95_high_pp": 0.2,
-            "p_holm": 0.5,
+            "p_holm": 0.0005,
             "n_worse": 1,
+            "n_tie": 0,
+            "n_better": 1,
         }
         for model in models
         for variant in variants[1:]
@@ -54,3 +61,8 @@ def test_generated_macro_names_have_no_digits(tmp_path):
     assert macro_names
     assert all(not re.search(r"\d", name) for name in macro_names)
     assert r"\roundTwoGlrVZero" in output.read_text(encoding="utf-8")
+    text = output.read_text(encoding="utf-8")
+    assert "[\\ensuremath{-}0,10; 0,20]" in text
+    assert "<0,001" in text
+    assert "Empata" in text
+    assert "V0 perde" in text

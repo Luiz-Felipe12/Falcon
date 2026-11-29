@@ -7,8 +7,9 @@ ROOT = Path(__file__).resolve().parent
 MANIFEST_PATH = ROOT / "manifest.json"
 
 
-def load_manifest():
-    with MANIFEST_PATH.open(encoding="utf-8") as handle:
+def load_manifest(path=None):
+    manifest_path = Path(path) if path is not None else MANIFEST_PATH
+    with manifest_path.open(encoding="utf-8") as handle:
         manifest = json.load(handle)
     required = ("seeds", "models", "variants", "n_iters", "R")
     missing = [key for key in required if key not in manifest]

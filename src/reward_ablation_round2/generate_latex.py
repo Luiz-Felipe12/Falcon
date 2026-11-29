@@ -20,7 +20,18 @@ VARIANT_MACRO_NAMES = {
 
 
 def _decimal(value, digits=2):
-    return f"{float(value):.{digits}f}".replace(".", ",")
+    formatted = f"{float(value):.{digits}f}".replace(".", ",")
+    return "\\ensuremath{-}" + formatted[1:] if formatted.startswith("-") else formatted
+
+
+def _ci(low, high):
+    return f"[{_decimal(low)}; {_decimal(high)}]"
+
+
+def _p_value(value):
+    if float(value) < 0.001:
+        return "<0,001"
+    return _decimal(value, 3)
 
 
 def _latex_number(value, digits=2):
@@ -35,6 +46,12 @@ def _macro(lines, name, value, digits=2):
     if any(character.isdigit() for character in name):
         raise ValueError(f"Macro LaTeX não pode conter dígitos: {name}")
     lines.append(f"\\newcommand{{\\{name}}}{_latex_number(value, digits)}")
+
+
+def _macro_text(lines, name, value):
+    if any(character.isdigit() for character in name):
+        raise ValueError(f"Macro LaTeX não pode conter dígitos: {name}")
+    lines.append(f"\\newcommand{{\\{name}}}{{{value}}}")
 
 
 def _table(lines, caption, label, columns, rows):
@@ -115,6 +132,30 @@ def write_latex(frame, output, raw=None, comparisons=None):
     ratio_summary = summarize_ratio(ratio)
     ratio_filtered = ratio[ratio.static_gain_pp >= 2.0].copy()
     ratio_filtered_summary = summarize_ratio(ratio_filtered)
+    last_iteration = int(raw["iteration"].max())
+    recent = raw[raw["iteration"] >= max(1, last_iteration - 49)]
+    technique_counts = recent.groupby(
+        ["seed", "model", "variant", "technique"]
+    ).size().rename("pulls").reset_index()
+    pull_groups = recent[["seed", "model", "variant"]].drop_duplicates().assign(_cross=1)
+    technique_names = pd.DataFrame(
+        {"technique": sorted(raw["technique"].astype(str).unique()), "_cross": 1}
+    )
+    technique_counts = pull_groups.merge(technique_names, on="_cross").drop(
+        columns="_cross"
+    ).merge(
+        technique_counts,
+        on=["seed", "model", "variant", "technique"],
+        how="left",
+        validate="one_to_one",
+    )
+    technique_counts["pulls"] = technique_counts["pulls"].fillna(0)
+    technique_counts["fraction"] = technique_counts["pulls"] / technique_counts.groupby(
+        ["seed", "model", "variant"]
+    ).pulls.transform("sum")
+    technique_fractions = technique_counts.groupby(
+        ["model", "variant", "technique"], as_index=False
+    ).fraction.mean()
     baseline = raw_seed_model.groupby("model").agg(
         baseline_gap_pp=("baseline_dp_gap_pp", "mean"),
         static_gain_pp=("static_gain_pp", "mean"),
@@ -145,8 +186,14 @@ def write_latex(frame, output, raw=None, comparisons=None):
         _macro(lines, prefix, row.mean_diff_pp)
         _macro(lines, prefix + "CILow", row.ci95_low_pp)
         _macro(lines, prefix + "CIHigh", row.ci95_high_pp)
-        _macro(lines, prefix + "Holm", row.p_holm, 4)
+        _macro_text(
+            lines,
+            prefix + "Holm",
+            "<0,001" if row.p_holm < 0.001 else _decimal(row.p_holm, 3),
+        )
         _macro(lines, prefix + "VZeroWins", row.n_worse, 0)
+        _macro(lines, prefix + "VZeroTies", row.n_tie, 0)
+        _macro(lines, prefix + "VZeroLosses", row.n_better, 0)
     for _, row in baseline.iterrows():
         prefix = f"roundTwo{_name(row.model)}"
         _macro(lines, prefix + "BaselineDPGap", row.baseline_gap_pp)
@@ -176,13 +223,14 @@ def write_latex(frame, output, raw=None, comparisons=None):
 
     rows = [
         f"{r.model} & {r.variant} & {_decimal(r.mean_diff_pp)} & "
-        f"[{_decimal(r.ci95_low_pp)}, {_decimal(r.ci95_high_pp)}] & "
-        f"{_decimal(r.p_holm, 4)} & {int(r.n_worse)} \\\\"
+        f"{_ci(r.ci95_low_pp, r.ci95_high_pp)} & "
+        f"{_p_value(r.p_holm)} & {int(r.n_worse)} & {int(r.n_tie)} & {int(r.n_better)} \\\\"
         for _, r in comparisons.sort_values(["model", "variant"]).iterrows()
     ]
     _table(lines, "Diferenças em relação a V0; IC 95\\% por bootstrap e p ajustado por Holm.",
            "tab:round2-differences",
-           ["Modelo", "Variante", "$\\Delta G$ (p.p.)", "IC 95\\%", "$p_{Holm}$", "V0 vence"], rows)
+           ["Modelo", "Variante", "$\\Delta G$ (p.p.)", "IC 95\\%", "$p_{Holm}$",
+            "V0 vence", "Empata", "V0 perde"], rows)
 
     rows = [
         f"{r.model} & {_decimal(r.baseline_gap_pp)} & {_decimal(r.static_gain_pp)} & "
@@ -195,9 +243,9 @@ def write_latex(frame, output, raw=None, comparisons=None):
 
     rows = [
         f"{r.model} & {int(r.n)} & {_decimal(r.g_v0_mean)} & {_decimal(r.static_gain_pp)} & "
-        f"{_decimal(r.ratio_mean)} & [{_decimal(r.ratio_ci_low)}, {_decimal(r.ratio_ci_high)}] & "
+        f"{_decimal(r.ratio_mean)} & {_ci(r.ratio_ci_low, r.ratio_ci_high)} & "
         f"{_decimal(r.paired_diff_mean)} & "
-        f"[{_decimal(r.paired_diff_ci_low)}, {_decimal(r.paired_diff_ci_high)}] \\\\"
+        f"{_ci(r.paired_diff_ci_low, r.paired_diff_ci_high)} \\\\"
         for _, r in ratio_summary.sort_values("model").iterrows()
     ]
     _table(lines, "Razão entre as médias usando as 20 sementes e diferença pareada; IC 95\\% por bootstrap.",
@@ -208,7 +256,7 @@ def write_latex(frame, output, raw=None, comparisons=None):
 
     rows = [
         f"{r.model} & {int(r.n)} & {_decimal(r.ratio_mean)} & "
-        f"[{_decimal(r.ratio_ci_low)}, {_decimal(r.ratio_ci_high)}] \\\\"
+        f"{_ci(r.ratio_ci_low, r.ratio_ci_high)} \\\\"
         for _, r in ratio_filtered_summary.sort_values("model").iterrows()
     ]
     _table(lines, "Análise auxiliar filtrada: ganho estático por semente $\\geq 2$ p.p. "
@@ -224,6 +272,15 @@ def write_latex(frame, output, raw=None, comparisons=None):
     _table(lines, "Análise de variantes: ganho, acurácia e fração top-2.",
            "tab:round2-variants",
            ["Modelo", "Variante", "$G$ (p.p.)", "$\\Delta$acc (p.p.)", "Top-2"], rows)
+    rows = [
+        f"{r.model} & {r.variant} & {r.technique} & {_decimal(100 * r.fraction)}\\% \\\\"
+        for _, r in technique_fractions.sort_values(
+            ["model", "variant", "technique"]
+        ).iterrows()
+    ]
+    _table(lines, "Frequência média de escolha de cada técnica nas últimas 50 iterações.",
+           "tab:round2-technique-pulls-last-fifty",
+           ["Modelo", "Variante", "Técnica", "Fração"], rows)
     Path(output).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

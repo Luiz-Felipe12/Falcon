@@ -1,4 +1,4 @@
-"""Execute the manifest-defined ACSIncome reward-ablation protocol."""
+"""Execute a manifest-defined round-two reward-ablation protocol."""
 
 import argparse
 import contextlib
@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from run_preproc_mab_real_data import load_acs_income
+from data_paths import get_data_root
 from utils import fairness_metrics, model_training
 from reward_ablation.run_ablation import AblationMAB, monotonic_unit_reward, set_xgb_seed
 from reward_ablation_round2.config import load_manifest
@@ -70,10 +71,11 @@ class Round2MAB(AblationMAB):
         return self.last_reward
 
 
-def split_data(seed, num_samples, context=None):
+def split_data(seed, num_samples, context=None, loader=None, state=ACS_STATE):
     context = context or SeedContext(seed)
+    data_loader = loader or load_acs_income
     with context.global_numpy(context.sample()):
-        X, y, z = load_acs_income(state=ACS_STATE, num_samples=num_samples)
+        X, y, z = data_loader(state=state, num_samples=num_samples)
     split_seed = context.split()
     X_train, X_temp, y_train, y_temp, z_train, z_temp = train_test_split(
         X, y, z, test_size=0.8, random_state=split_seed
@@ -99,21 +101,27 @@ def train_policy(policy, X_train, y_train, z_train, X_val, y_val, z_val, method)
     return model_training(new_X, new_y, X_val, y_val, method)
 
 
-def static_reference(seed, split, method, context=None):
+def static_reference(seed, split, method, context=None, manifest=None):
     context = context or SeedContext(seed)
+    manifest = manifest or MANIFEST
     set_xgb_seed(context.xgb("static"))
     X_train, y_train, z_train, X_val, y_val, z_val, _, _, _, X_test, y_test, z_test = split
     base = model_training(X_train, y_train, X_val, y_val, method)
     rows = []
     from reward_ablation.run_ablation import build_policies
 
-    policies = build_policies(protocol_only=True, include_smote=MANIFEST["include_smote"])
+    policies = build_policies(protocol_only=True, include_smote=manifest["include_smote"])
+    if "expected_arms" in manifest and len(policies) != manifest["expected_arms"]:
+        raise ValueError(
+            f"Manifest expects {manifest['expected_arms']} arms, but "
+            f"{len(policies)} policies were built"
+        )
     for index, policy in enumerate(policies):
         with context.global_numpy(context.static_policy(index)):
             with contextlib.redirect_stdout(io.StringIO()):
                 model = train_policy(policy, X_train, y_train, z_train, X_val, y_val, z_val, method)
-        val_fair, _ = fairness_metrics(model, X_val, y_val, z_val, MANIFEST["fairness_metric"])
-        test_fair, _ = fairness_metrics(model, X_test, y_test, z_test, MANIFEST["fairness_metric"])
+        val_fair, _ = fairness_metrics(model, X_val, y_val, z_val, manifest["fairness_metric"])
+        test_fair, _ = fairness_metrics(model, X_test, y_test, z_test, manifest["fairness_metric"])
         rows.append({
             "technique": policy.name,
             "val_fairness": val_fair,
@@ -127,28 +135,32 @@ def static_reference(seed, split, method, context=None):
     return base, best, next(row for row in rows if row["technique"] == "None"), rows
 
 
-def _run_one(seed, split, method, variant, n_iters, static_best, static_none, static_top2):
+def _run_one(
+    seed, split, method, variant, n_iters, static_best, static_none, static_top2,
+    manifest=None, dataset="income",
+):
+    manifest = manifest or MANIFEST
     context = SeedContext(seed)
-    set_xgb_seed(context.xgb("bandit", VARIANTS.index(variant)))
+    set_xgb_seed(context.xgb("bandit", manifest["variants"].index(variant)))
     X_train, y_train, z_train, X_val, y_val, z_val, X_un, y_un, z_un, X_test, y_test, z_test = split
     base = model_training(X_train, y_train, X_val, y_val, method)
     mab = Round2MAB(
         X_train, y_train, z_train, X_un, y_un, z_un, X_val, y_val, z_val,
         ml_method=method,
-        acc_floor=MANIFEST["acc_floor"],
-        reward_lambda=MANIFEST["reward_lambda"],
-        fairness_target=MANIFEST["fairness_target"],
-        fairness_focus=MANIFEST["fairness_focus"],
+        acc_floor=manifest["acc_floor"],
+        reward_lambda=manifest["reward_lambda"],
+        fairness_target=manifest["fairness_target"],
+        fairness_focus=manifest["fairness_focus"],
         variant=variant,
         n_iters_estimate=n_iters,
-        include_smote=MANIFEST["include_smote"],
+        include_smote=manifest["include_smote"],
     )
     rows = []
     for iteration in range(1, n_iters + 1):
         model = mab.make_query(base)
-        test_fair, _ = fairness_metrics(model, X_test, y_test, z_test, MANIFEST["fairness_metric"])
+        test_fair, _ = fairness_metrics(model, X_test, y_test, z_test, manifest["fairness_metric"])
         rows.append({
-            "seed": seed, "dataset": "income", "model": method, "variant": variant,
+            "seed": seed, "dataset": dataset, "model": method, "variant": variant,
             "iteration": iteration, "technique": mab.last_action["policy"],
             "reward": mab.last_reward, "raw_reward": mab.last_metrics["raw"],
             "val_fairness": mab.last_metrics["fairness_score"],
@@ -168,13 +180,17 @@ def _run_one(seed, split, method, variant, n_iters, static_best, static_none, st
     return rows
 
 
-def run_one(seed, split, method, variant, n_iters, static_best, static_none, static_top2):
+def run_one(
+    seed, split, method, variant, n_iters, static_best, static_none, static_top2,
+    manifest=None, dataset="income",
+):
     """Run one cell with the historical LR RNG stream isolated by context."""
     context = SeedContext(seed)
     with context.global_numpy(context.repetition):
         return _run_one(
             seed, split, method, variant, n_iters,
             static_best, static_none, static_top2,
+            manifest=manifest, dataset=dataset,
         )
 
 
@@ -192,6 +208,98 @@ def parse_seeds(spec):
     return result
 
 
+def run_protocol(manifest, dataset, loader, output_dir, command):
+    output = Path(output_dir)
+    (output / "cells").mkdir(parents=True, exist_ok=True)
+    from reward_ablation.run_ablation import build_policies
+
+    policies = build_policies(protocol_only=True, include_smote=manifest["include_smote"])
+    source_paths = [
+        Path(__file__),
+        Path(__file__).with_name("config.py"),
+        Path(__file__).with_name("provenance.py"),
+        Path(__file__).with_name("seed_context.py"),
+        Path(__file__).with_name("validation.py"),
+        Path(__file__).with_name("variants.py"),
+        Path(__file__).with_name("analyze_round2.py"),
+        Path(__file__).with_name("generate_latex.py"),
+        Path(__file__).with_name("run_acsemployment_round2.py"),
+        ROOT / "scripts" / "run_acsemployment_round2.py",
+        ROOT / "scripts" / "analyze_round2.py",
+        ROOT / "src" / "reward_ablation" / "run_ablation.py",
+        ROOT / "scripts" / "run_preproc_mab_real_data.py",
+        ROOT / "src" / "data_paths.py",
+        ROOT / "src" / "utils.py",
+        ROOT / "src" / "compas_loader.py",
+    ]
+    manifest_path = Path(manifest["_path"])
+    source_paths.append(manifest_path)
+    write_provenance(
+        output / "run_provenance.json",
+        build_provenance(
+            ROOT,
+            {key: value for key, value in manifest.items() if key != "_path"},
+            command,
+            [policy.name for policy in policies],
+            source_paths=source_paths,
+            data_paths=[
+                get_data_root() / "2018" / "1-Year" / "psam_p06.csv",
+                get_data_root() / "2018" / "1-Year" / "definition.csv",
+            ],
+        ),
+    )
+    seeds = [int(seed) for seed in manifest["seeds"]]
+    models = list(manifest["models"])
+    variants = list(manifest["variants"])
+    for seed in seeds:
+        split = split_data(
+            seed,
+            int(manifest["num_samples"]),
+            SeedContext(seed),
+            loader=loader,
+            state=manifest["state"],
+        )
+        for method in models:
+            _, best, none, static_rows = static_reference(
+                seed, split, method, SeedContext(seed), manifest=manifest
+            )
+            top2 = {
+                row["technique"]
+                for row in sorted(
+                    static_rows,
+                    key=lambda row: row["val_fairness"],
+                    reverse=True,
+                )[:2]
+            }
+            for variant in variants:
+                path = cell_path(output, seed, method, variant)
+                if path.exists():
+                    existing = pd.read_csv(path)
+                    validate_run_frame(existing, [seed], [method], [variant], manifest["n_iters"])
+                    continue
+                rows = pd.DataFrame(
+                    run_one(
+                        seed,
+                        split,
+                        method,
+                        variant,
+                        manifest["n_iters"],
+                        best,
+                        none,
+                        top2,
+                        manifest=manifest,
+                        dataset=dataset,
+                    )
+                )
+                validate_run_frame(rows, [seed], [method], [variant], manifest["n_iters"])
+                write_cell(rows, output, seed, method, variant)
+                print(f"[DONE] seed={seed} model={method} variant={variant}")
+    final = collect_cells(output)
+    validate_run_frame(final, seeds, models, variants, manifest["n_iters"])
+    atomic_write_csv(final, output / "per_seed.csv")
+    print(f"[OUTPUT] {output / 'per_seed.csv'} ({len(final)} linhas validadas)")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", default=",".join(map(str, MANIFEST["seeds"])))
@@ -207,41 +315,20 @@ def main():
     if args.num_samples != ACS_NUM_SAMPLES or args.n_iters != MANIFEST["n_iters"]:
         raise ValueError("num-samples/n-iters divergem do manifesto")
 
-    output = Path(args.out_dir)
-    (output / "cells").mkdir(parents=True, exist_ok=True)
-    from reward_ablation.run_ablation import build_policies
-    policies = build_policies(protocol_only=True, include_smote=MANIFEST["include_smote"])
-    write_provenance(
-        output / "run_provenance.json",
-        build_provenance(
-            ROOT,
-            MANIFEST,
-            " ".join(sys.argv),
-            [policy.name for policy in policies],
-        ),
+    manifest = dict(
+        MANIFEST,
+        dataset="ACSIncome",
+        state=ACS_STATE,
+        num_samples=args.num_samples,
+        _path=str(Path(__file__).with_name("manifest.json")),
     )
-    for seed in seeds:
-        split = split_data(seed, args.num_samples, SeedContext(seed))
-        for method in models:
-            _, best, none, static_rows = static_reference(seed, split, method, SeedContext(seed))
-            top2 = {
-                row["technique"]
-                for row in sorted(static_rows, key=lambda row: row["val_fairness"], reverse=True)[:2]
-            }
-            for variant in VARIANTS:
-                path = cell_path(output, seed, method, variant)
-                if path.exists():
-                    existing = pd.read_csv(path)
-                    validate_run_frame(existing, [seed], [method], [variant], args.n_iters)
-                    continue
-                rows = pd.DataFrame(run_one(seed, split, method, variant, args.n_iters, best, none, top2))
-                validate_run_frame(rows, [seed], [method], [variant], args.n_iters)
-                write_cell(rows, output, seed, method, variant)
-                print(f"[DONE] seed={seed} model={method} variant={variant}")
-    final = collect_cells(output)
-    validate_run_frame(final, seeds, models, VARIANTS, args.n_iters)
-    atomic_write_csv(final, output / "per_seed.csv")
-    print(f"[OUTPUT] {output / 'per_seed.csv'} ({len(final)} linhas validadas)")
+    run_protocol(
+        manifest,
+        "income",
+        load_acs_income,
+        args.out_dir,
+        " ".join(sys.argv),
+    )
 
 
 if __name__ == "__main__":
