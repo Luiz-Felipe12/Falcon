@@ -1,0 +1,80 @@
+{
+  "command": "C:\\Users\\luizf\\Documents\\Falcon\\Falcon\\reward_ablation_round2\\run_round2.py --out-dir reward_ablation_round2/output_full_10_29_v2",
+  "git": {
+    "commit": "44aef4edac4c3425890d90d52f1bfddfc9dbc2f0",
+    "status": true
+  },
+  "manifest": {
+    "R": 0.288226823066,
+    "acc_floor": 0.03,
+    "dataset": "income",
+    "fairness_focus": 2.0,
+    "fairness_metric": "DP",
+    "fairness_target": 0.98,
+    "include_smote": true,
+    "models": [
+      "lr",
+      "xgb"
+    ],
+    "n_iters": 500,
+    "name": "reward_ablation_round2_acs_income",
+    "num_samples": 10000,
+    "ratio_min_static_gain_pp": 2.0,
+    "reward_lambda": 0.05,
+    "seeds": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+    ],
+    "state": "CA",
+    "survey_year": "2018",
+    "variants": [
+      "V0",
+      "V1",
+      "V2",
+      "V3a",
+      "V5",
+      "V6b",
+      "V7b"
+    ]
+  },
+  "packages": {
+    "aif360": null,
+    "folktables": "0.0.12",
+    "imbalanced-learn": "0.14.2",
+    "numpy": "2.0.1",
+    "pandas": "2.2.2",
+    "scikit-learn": "1.8.0",
+    "xgboost": "3.2.0"
+  },
+  "policies": [
+    "SampleWeight",
+    "ReweighingCell",
+    "FairPositiveOversample",
+    "FairDualOversample",
+    "GroupOversample",
+    "ClassGroupBalance",
+    "SMOTE",
+    "None"
+  ],
+  "policy_count": 8,
+  "policy_source": "reward_ablation.run_ablation.build_policies",
+  "python": "3.12.5 (tags/v3.12.5:ff3bc82, Aug  6 2024, 20:45:27) [MSC v.1940 64 bit (AMD64)]"
+}
