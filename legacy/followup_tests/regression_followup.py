@@ -123,7 +123,7 @@ def associations(enriched, output_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--input", default="regression_pilot/output_full/per_seed.csv"); parser.add_argument("--out-dir", default="followup_tests/output_regression"); args = parser.parse_args()
+    parser = argparse.ArgumentParser(); parser.add_argument("--input", default="legacy/regression_pilot/output_full/per_seed.csv"); parser.add_argument("--out-dir", default="legacy/followup_tests/output_regression"); args = parser.parse_args()
     out = Path(args.out_dir); out.mkdir(parents=True, exist_ok=True)
     enriched = refit(args.input, out / "regression_enriched.csv"); result = regressions(enriched, out / "regressions.csv")
     associations(enriched, out / "associations.csv")

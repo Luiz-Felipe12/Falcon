@@ -10,8 +10,8 @@ import pandas as pd
 from scipy.stats import wilcoxon
 from statsmodels.stats.multitest import multipletests
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "src"))
 from reward_ablation_round2.config import load_manifest
 from reward_ablation_round2.generate_latex import write_latex
 from reward_ablation_round2.run_round2 import split_data, static_reference

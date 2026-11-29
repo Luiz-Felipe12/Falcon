@@ -36,6 +36,7 @@ sys.path.append(os.path.join(script_dir, '..', 'src'))
 from preproc_mab import PreprocMAB
 from utils import model_training, fairness_metrics
 from compas_loader import load_compas
+from data_paths import get_data_root
 
 
 # ==================== HELPERS ====================
@@ -254,27 +255,16 @@ def save_consolidated_csv(
 def download_compas_if_needed():
     import urllib.request
     compas_url = "https://raw.githubusercontent.com/propublica/compas-analysis/master/compas-scores-two-years.csv"
-    aif360_path = None
-    if _has_aif360_datasets:
-        try:
-            import aif360
-            aif360_base_dir = os.path.dirname(aif360.__file__)
-            aif360_data_dir = os.path.join(aif360_base_dir, 'data', 'raw', 'compas')
-            aif360_path = os.path.join(aif360_data_dir, 'compas-scores-two-years.csv')
-        except:
-            pass
-    if aif360_path is None:
-        local_data_dir = os.path.abspath(os.path.join(script_dir, '..', 'data', 'compas'))
-        aif360_path = os.path.join(local_data_dir, 'compas-scores-two-years.csv')
-    if os.path.exists(aif360_path):
-        return aif360_path
-    os.makedirs(os.path.dirname(aif360_path), exist_ok=True)
+    compas_path = get_data_root() / 'compas' / 'compas-scores-two-years.csv'
+    if compas_path.exists():
+        return str(compas_path)
+    compas_path.parent.mkdir(parents=True, exist_ok=True)
     print(f"[DOWNLOAD] Baixando arquivo COMPAS de: {compas_url}")
-    print(f"[DOWNLOAD] Salvando em: {aif360_path}")
+    print(f"[DOWNLOAD] Salvando em: {compas_path}")
     try:
-        urllib.request.urlretrieve(compas_url, aif360_path)
+        urllib.request.urlretrieve(compas_url, compas_path)
         print(f"[DOWNLOAD] Download concluído com sucesso!")
-        return aif360_path
+        return str(compas_path)
     except Exception as e:
         print(f"[DOWNLOAD] Erro ao baixar arquivo COMPAS: {e}")
         return None
@@ -282,7 +272,9 @@ def download_compas_if_needed():
 
 def load_acs_income(state="CA", num_samples=None):
     print(f"[LOADING DATA] Baixando dados ACSIncome para estado: {state}")
-    data_source = ACSDataSource(survey_year='2018', horizon='1-Year', survey='person')
+    data_source = ACSDataSource(
+        survey_year='2018', horizon='1-Year', survey='person', root_dir=str(get_data_root())
+    )
     acs_data = data_source.get_data(states=[state], download=True)
     features, label, group = ACSIncome.df_to_numpy(acs_data)
     group = (group != 1).astype(int)
@@ -295,7 +287,9 @@ def load_acs_income(state="CA", num_samples=None):
 
 def load_acs_employment(state="CA", num_samples=None):
     print(f"[LOADING DATA] Baixando dados ACSEmployment para estado: {state}")
-    data_source = ACSDataSource(survey_year='2018', horizon='1-Year', survey='person')
+    data_source = ACSDataSource(
+        survey_year='2018', horizon='1-Year', survey='person', root_dir=str(get_data_root())
+    )
     acs_data = data_source.get_data(states=[state], download=True)
     features, label, group = ACSEmployment.df_to_numpy(acs_data)
     group = (group != 1).astype(int)

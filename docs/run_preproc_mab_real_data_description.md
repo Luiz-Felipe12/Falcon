@@ -45,8 +45,7 @@ Este documento descreve, passo a passo, como o script [scripts/run_preproc_mab_r
 ## Detalhes das funções auxiliares
 
 - `download_compas_if_needed()`
-  - Tenta identificar onde o `aif360` espera encontrar o arquivo COMPAS. Se `aif360` estiver instalado, tenta construir um caminho dentro do pacote `aif360` (`aif360/.../data/raw/compas/compas-scores-two-years.csv`).
-  - Se `aif360` não estiver disponível, configura um caminho local dentro de `data/compas/` do projeto.
+  - Usa `FALCON_DATA_DIR/compas/` quando configurado; sem essa variável, usa `data/compas/`.
   - Se o arquivo não existir, usa `urllib.request.urlretrieve` para baixar do repositório ProPublica.
   - Retorna o caminho onde o CSV foi salvo (ou `None` em caso de falha).
 
@@ -62,7 +61,7 @@ Este documento descreve, passo a passo, como o script [scripts/run_preproc_mab_r
   - Para `compas`, segue estes passos:
     1. Chama `download_compas_if_needed()` para garantir que o CSV exista.
     2. Tenta usar `load_dataset('COMPAS')` do utilitário do projeto (se disponível) para obter `data, label, z` já prontos.
-    3. Se falhar, tenta localizar um CSV local (duas paths tentadas dentro de `data/compas/`).
+    3. Se falhar, tenta localizar o CSV no diretório de dados local configurado.
     4. Lê o CSV com `pandas`, extrai `y` a partir de `two_year_recid`, e tenta derivar `z` a partir de `race` (ou `sex`).
     5. Seleciona colunas numéricas para `X` e (opcionalmente) reduz para `num_samples` amostras.
 
@@ -117,7 +116,7 @@ python scripts/run_preproc_mab_real_data.py
 
 ## Possíveis pontos de falha e soluções
 - ImportError em `pandas` devido a incompatibilidade com NumPy 2.x: seguir recomendações no início do script.
-- `COMPAS` não disponível: o script tenta baixar automaticamente; se houver bloqueio de rede, colocar manualmente o CSV em `data/compas/compas-scores-two-years.csv`.
+- `COMPAS` não disponível: o script tenta baixar automaticamente; se houver bloqueio de rede, coloque o CSV em `compas/compas-scores-two-years.csv` dentro de `FALCON_DATA_DIR` ou em `data/compas/`.
 - Comportamento do `PreprocMAB`: se desejar entender/alterar a estratégia de exploração/atualização de pesos, inspecionar `src/preproc_mab.py`.
 
 ## Conclusão

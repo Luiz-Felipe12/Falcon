@@ -1,6 +1,6 @@
 # Análise de variantes da recompensa — rodada 2
 
-O protocolo é definido por [manifest.json](./manifest.json), única fonte de
+O protocolo é definido por [manifest.json](../src/reward_ablation_round2/manifest.json), única fonte de
 verdade da rodada. O executor recusa sementes, modelos, número de amostras ou
 iterações divergentes do manifesto.
 
@@ -26,8 +26,8 @@ O modelo é treinado de novo em cada iteração sobre os dados originais de trei
 O custo medido foi `14,69 s` por execução `lr` e `189,58 s` por execução `xgb`. As 280 execuções projetam aproximadamente 7,94 horas. Por isso, executar em dois lotes:
 
 ```text
-python reward_ablation_round2/run_round2.py --seeds 10-19 --models lr,xgb --out-dir reward_ablation_round2/output_10_19
-python reward_ablation_round2/run_round2.py --seeds 20-29 --models lr,xgb --out-dir reward_ablation_round2/output_20_29
+python scripts/run_acsincome_round2.py --seeds 10-19 --models lr,xgb --out-dir experiments/acsincome_round2/reproduction/batch_10_19
+python scripts/run_acsincome_round2.py --seeds 20-29 --models lr,xgb --out-dir experiments/acsincome_round2/reproduction/batch_20_29
 ```
 
 O executor calcula 280 células (`20 × 2 × 7`). Cada célula é gravada
@@ -48,13 +48,15 @@ estado de alterações locais, versões de Python e pacotes, lista de políticas
 K. A seleção de políticas usa somente validação; o conjunto de teste é usado
 somente depois da escolha.
 
-O artefato `output_10_19/per_seed.csv` contém somente as sementes 10--19
-(10 repetições), e não as 20 sementes 10--29 descritas na configuração
-planejada. Por isso, a acurácia do baseline `None` daquele artefato não deve
-ser apresentada como uma estatística baseada em 20 repetições. As referências
-estáticas foram recalculadas para as 20 sementes e os dois modelos, sem
-sobrescrever a rodada original, em
-`output_static_10_29/static_reference_10_29.csv`.
+O artefato arquivado `reward_ablation_round2/output_10_19/per_seed.csv` contém
+somente as sementes 10--19 (10 repetições), e não as 20 sementes 10--29
+descritas na configuração planejada. Ele está no arquivo externo
+`C:\Users\luizf\Documents\Falcon\archive\superseded_and_raw_outputs_2026-11-28.zip`;
+por isso, a acurácia do baseline `None` desse artefato não deve ser apresentada
+como uma estatística baseada em 20 repetições. As referências estáticas foram
+recalculadas para as 20 sementes e os dois modelos, sem sobrescrever a rodada
+original; `output_static_10_29/static_reference_10_29.csv` e a auditoria
+`output_static_10_29/ratio_audit_10_29.csv` também estão nesse ZIP externo.
 
 A razão `G_V0 / ganho estático` tem dois filtros independentes: o ganho
 estático precisa ser pelo menos 2 p.p. e `G_V0` precisa existir para a
@@ -62,14 +64,14 @@ semente/modelo. No recálculo estático, o primeiro filtro deixa 20/20
 repetições para `lr` e 13/20 para `xgb` (sementes 10, 13, 14, 15, 16, 17,
 18, 20, 21, 23, 24, 26 e 27). Portanto, a frase “13 repetições” refere-se
 somente ao `xgb`, não aos dois modelos. A auditoria dos numeradores disponíveis
-está em `output_static_10_29/ratio_audit_10_29.csv`; ela marca como ausentes
-os `G_V0` das sementes 20--29, que ainda não foram executadas na rodada
-dinâmica.
+está em `output_static_10_29/ratio_audit_10_29.csv` dentro do ZIP; ela marca
+como ausentes os `G_V0` das sementes 20--29, que ainda não foram executadas
+na rodada dinâmica.
 
 ## Análise
 
 ```text
-python reward_ablation_round2/analyze_round2.py reward_ablation_round2/output_10_19/per_seed.csv --output-dir reward_ablation_round2/output_10_19
+python scripts/analyze_round2.py experiments/acsincome_round2/reproduction/batch_10_19/per_seed.csv --output-dir experiments/acsincome_round2/reproduction/batch_10_19
 ```
 
 O analisador é somente-leitura para o arquivo de entrada: rejeita linhas
@@ -100,8 +102,8 @@ negativa indica vantagem de V0, e a coluna `V0 vence` conta essas sementes.
 ## Testes de protocolo
 
 ```text
-python -m pytest reward_ablation_round2/test_validation.py reward_ablation_round2/test_protocol.py -q -m "not slow"
-python -m pytest reward_ablation_round2/test_protocol.py -q -m slow
+python -m pytest tests/test_validation.py tests/test_protocol.py -q -m "not slow"
+python -m pytest tests/test_protocol.py -q -m slow
 ```
 
 Os testes cobrem a contagem de 280 células, reprodutibilidade da amostra e da

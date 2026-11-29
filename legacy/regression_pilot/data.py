@@ -1,9 +1,18 @@
-"""ACS Income loader; no project-local imports are used here."""
+"""ACS Income loader for the archived regression pilot."""
+import sys
+from pathlib import Path
+
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from data_paths import get_data_root
+
 
 def load_acs(seed, n=10000, state="CA"):
     from folktables import ACSDataSource, ACSIncome
-    source = ACSDataSource(survey_year="2018", horizon="1-Year", survey="person")
+    source = ACSDataSource(
+        survey_year="2018", horizon="1-Year", survey="person", root_dir=str(get_data_root())
+    )
     data = source.get_data(states=[state], download=True)
     feature_names = list(ACSIncome.features)
     if "PINCP" in feature_names: raise AssertionError("PINCP apareceu nas features")

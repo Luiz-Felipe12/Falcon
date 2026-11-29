@@ -13,7 +13,7 @@ from .techniques import density_weights, quantile_align_targets
 from .ge_decomposition import decompose_inequality
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--out", default="regression_pilot/output"); parser.add_argument("--seeds", type=int, default=20); parser.add_argument("--n", type=int, default=10000); args = parser.parse_args()
+    parser = argparse.ArgumentParser(); parser.add_argument("--out", default="legacy/regression_pilot/output"); parser.add_argument("--seeds", type=int, default=20); parser.add_argument("--n", type=int, default=10000); args = parser.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True); rows, metadata = [], None
     for seed in range(args.seeds):
         data = load_acs(seed, args.n); metadata = {k: v for k, v in data.items() if k not in {"X", "y", "z"}}

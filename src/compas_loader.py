@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from data_paths import get_data_root
+
 
 COMPAS_LABEL = "two_year_recid"
 COMPAS_SENSITIVE = "race"
@@ -78,7 +80,7 @@ def compas_schema():
 
 
 def _default_path():
-    return Path(__file__).resolve().parents[1] / "data" / "compas" / "compas-scores-two-years.csv"
+    return get_data_root() / "compas" / "compas-scores-two-years.csv"
 
 
 def _validate_columns(frame):

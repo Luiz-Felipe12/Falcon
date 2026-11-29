@@ -18,6 +18,23 @@ pip install mkl
 * ```TravelTime```, ```Employ```, ```Income```: Use Folktables: https://github.com/socialfoundations/folktables.
 * ```COMPAS```: Download and pre-process it using IBM’s AI Fairness 360 toolkit: https://github.com/Trusted-AI/AIF360.
 
+### Repository layout
+
+* `src/`: reusable Falcon code and shared experiment protocol implementations.
+* `scripts/`: command-line runners and entry points.
+* `tests/`: centralized automated tests.
+* `data/`: only dataset setup instructions; raw datasets are not versioned.
+* `experiments/`: one directory per experiment round, including frozen
+  `acsincome_round2/` and `compas_v3/` results and the upcoming
+  `acsemployment/` round.
+* `legacy/`: superseded analyses, pilots, and outputs retained for reference.
+
+Datasets are read from `data/` by default. To keep them outside the Git
+checkout, set `FALCON_DATA_DIR` to a directory containing the expected
+`2018/1-Year/` and `compas/` subdirectories; see [data/README.md](data/README.md).
+
+Run the test suite from the repository root with `python -m pytest`.
+
 ### Demos
 Please use the jupyter notebooks in the ```demos``` directory to reproduce our experiments.
 * ```Baseline_Comparison.ipynb```: Baseline comparison experiments in Section 6.2.

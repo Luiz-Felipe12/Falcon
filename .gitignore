@@ -23,7 +23,8 @@ ENV/
 .idea/
 
 # Local datasets and duplicated data copies
-data/
+data/*
+!data/README.md
 scripts/data/
 *.parquet
 *.feather
@@ -37,39 +38,41 @@ scripts/logs/
 *.bak
 
 # Generated experiment outputs
-reward_ablation/output_*/
-!reward_ablation/output_round1/
-reward_ablation/output_round1/per_seed.csv
+legacy/reward_ablation/output_*/
+!legacy/reward_ablation/output_round1/
+legacy/reward_ablation/output_round1/per_seed.csv
 
 # Auxiliary analysis raw/large/smoke outputs (keep small summaries versioned)
-decomposition_analysis/output/baseline_static_individual_*.csv
-decomposition_analysis/output/multiseed_20261008/individual.csv.gz
-decomposition_analysis/output/multiseed_20261008/per_seed.csv
-decomposition_analysis/output/multiseed_20261008/phase1_paired.csv
-decomposition_analysis/output/multiseed_20261008/phase2_per_seed.csv
-followup_tests/output_race_smoke/
-regression_pilot/smoke_output/
-regression_pilot/smoke_output2/
+legacy/decomposition_analysis/output/baseline_static_individual_*.csv
+legacy/decomposition_analysis/output/multiseed_20261008/individual.csv.gz
+legacy/decomposition_analysis/output/multiseed_20261008/per_seed.csv
+legacy/decomposition_analysis/output/multiseed_20261008/phase1_paired.csv
+legacy/decomposition_analysis/output/multiseed_20261008/phase2_per_seed.csv
+legacy/followup_tests/output_race_smoke/
+legacy/regression_pilot/smoke_output/
+legacy/regression_pilot/smoke_output2/
 
 # Superseded and verification round-2 outputs
-reward_ablation_round2/output_10_19/
-reward_ablation_round2/output_full_10_29/
-reward_ablation_round2/output_static_10_29/
-reward_ablation_round2/output_compas_10_29/
-reward_ablation_round2/output_compas_10_29_v2/
-reward_ablation_round2/output_acs_seed10_verify/
-reward_ablation_round2/output_acs_seed10_frozen_regression/
-reward_ablation_round2/output_compas_seed10_verify/
+experiments/acsincome_round2/output_10_19/
+experiments/acsincome_round2/output_full_10_29/
+experiments/acsincome_round2/output_static_10_29/
+experiments/compas_v3/output_compas_10_29/
+experiments/compas_v3/output_compas_10_29_v2/
+experiments/acsincome_round2/output_acs_seed10_verify/
+experiments/acsincome_round2/output_acs_seed10_frozen_regression/
+experiments/compas_v3/output_compas_seed10_verify/
 
 # Frozen round-2 outputs: version small final artifacts, ignore large raw/cell CSVs
-reward_ablation_round2/output_full_10_29_v2/cells/
-reward_ablation_round2/output_full_10_29_v2/per_seed.csv
-reward_ablation_round2/output_full_10_29_v2/per_seed_enriched.csv
-reward_ablation_round2/output_full_10_29_v2/__pycache__/
-reward_ablation_round2/output_compas_10_29_v3/cells/
-reward_ablation_round2/output_compas_10_29_v3/per_seed.csv
-reward_ablation_round2/output_compas_10_29_v3/per_seed_enriched.csv
-reward_ablation_round2/output_compas_10_29_v3/__pycache__/
+experiments/acsincome_round2/cells/
+experiments/acsincome_round2/per_seed.csv
+experiments/acsincome_round2/per_seed_enriched.csv
+experiments/acsincome_round2/__pycache__/
+experiments/compas_v3/cells/
+experiments/compas_v3/per_seed.csv
+experiments/compas_v3/per_seed_enriched.csv
+experiments/compas_v3/__pycache__/
+experiments/*/reproduction/
+experiments/*/description/
 
 # Generated analysis artifacts outside the validated final output
 results/

@@ -17,6 +17,7 @@ except Exception:
     _has_xgboost = False
 
 from folktables import ACSDataSource, generate_categories, ACSTravelTime, ACSEmployment, ACSIncome
+from data_paths import get_data_root
 
 # A importação de `aif360.datasets` pode falhar em ambientes sem AIF360/TensorFlow
 # ou quando há incompatibilidades binárias (ex: NumPy 2 vs módulos compilados contra 1.x).
@@ -198,7 +199,7 @@ def load_dataset(dataset_type):
     if dataset_type == "TravelTime":
         dataset = ACSTravelTime
 
-        data_source = ACSDataSource(root_dir="../data", survey_year='2018', horizon='1-Year', survey='person')
+        data_source = ACSDataSource(root_dir=str(get_data_root()), survey_year='2018', horizon='1-Year', survey='person')
         definition_df = data_source.get_definitions(download=True)
         categories = generate_categories(features=dataset.features, definition_df=definition_df)
 
@@ -222,7 +223,7 @@ def load_dataset(dataset_type):
     elif dataset_type == "Employ":
         dataset = ACSEmployment
 
-        data_source = ACSDataSource(root_dir="../data", survey_year='2018', horizon='1-Year', survey='person')
+        data_source = ACSDataSource(root_dir=str(get_data_root()), survey_year='2018', horizon='1-Year', survey='person')
         definition_df = data_source.get_definitions(download=True)
         categories = generate_categories(features=dataset.features, definition_df=definition_df)
 
@@ -250,7 +251,7 @@ def load_dataset(dataset_type):
 
         dataset = ACSIncome
 
-        data_source = ACSDataSource(root_dir="../data", survey_year='2018', horizon='1-Year', survey='person')
+        data_source = ACSDataSource(root_dir=str(get_data_root()), survey_year='2018', horizon='1-Year', survey='person')
         definition_df = data_source.get_definitions(download=True)
         categories = generate_categories(features=dataset.features, definition_df=definition_df)
 

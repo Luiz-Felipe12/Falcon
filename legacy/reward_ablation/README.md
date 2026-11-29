@@ -1,6 +1,8 @@
 # Ablação da recompensa do PreprocMAB
 
-Este diretório contém o executor e a análise da ablação. `src/`, `scripts/` e `decomposition_analysis/` não são modificados.
+Este é material da primeira rodada legado. O executor compartilhado foi movido
+para `src/reward_ablation/run_ablation.py`; os resultados e comandos abaixo
+servem apenas como referência histórica e não definem o protocolo atual.
 
 ## Primeira rodada
 
@@ -48,7 +50,7 @@ O treinamento não acumula dados entre iterações: cada técnica é aplicada à
 Antes da rodada completa, executar a validação V0 com 20 iterações:
 
 ```text
-python reward_ablation/run_ablation.py --seeds 0 --datasets income --models lr --n-iters 20 --out-dir reward_ablation/output_validation
+$env:PYTHONPATH = "src;scripts"; python -m reward_ablation.run_ablation --seeds 0 --datasets income --models lr --n-iters 20 --out-dir legacy/reward_ablation/output_validation
 ```
 
 A execução deve parar se a diferença máxima de recompensa for `>= 1e-10`.
@@ -58,8 +60,8 @@ A estimativa de custo deve ser feita com uma execução completa de 500 iteraç�
 Depois da estimativa e da aprovação operacional:
 
 ```text
-python reward_ablation/run_ablation.py --seeds 0-9 --datasets income,employment --models lr --out-dir reward_ablation/output_round1
-python reward_ablation/analyze_ablation.py reward_ablation/output_round1/per_seed.csv
+$env:PYTHONPATH = "src;scripts"; python -m reward_ablation.run_ablation --seeds 0-9 --datasets income,employment --models lr --out-dir legacy/reward_ablation/output_round1
+python legacy/reward_ablation/analyze_ablation.py legacy/reward_ablation/output_round1/per_seed.csv
 ```
 
 O executor retoma combinações já gravadas em `per_seed.csv`.

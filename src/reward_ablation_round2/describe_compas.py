@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from compas_loader import (  # noqa: E402
@@ -18,7 +18,7 @@ from compas_loader import (  # noqa: E402
 
 def main():
     output = Path(sys.argv[1]) if len(sys.argv) > 1 else (
-        ROOT / "reward_ablation_round2" / "output_compas_10_29"
+        ROOT / "experiments" / "compas_v3" / "description"
     )
     _, y, z = load_compas(verbose=False)
     rows = []

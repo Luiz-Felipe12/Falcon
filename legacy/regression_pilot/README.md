@@ -5,10 +5,10 @@ Pacote autocontido: nao importa `src/`, `scripts/` ou `decomposition_analysis/`.
 ## Passos
 
 ```text
-pip install -r regression_pilot/requirements.txt
-python -m pytest regression_pilot/tests -q
-python -m regression_pilot.run_pilot --out regression_pilot/output --seeds 20 --n 10000
-python -m regression_pilot.analyze_pilot regression_pilot/output
+pip install -r legacy/regression_pilot/requirements.txt
+python -m pytest tests/test_regression_pilot.py -q
+$env:PYTHONPATH = "legacy"; python -m regression_pilot.run_pilot --out legacy/regression_pilot/output --seeds 20 --n 10000
+$env:PYTHONPATH = "legacy"; python -m regression_pilot.analyze_pilot legacy/regression_pilot/output
 ```
 
 O dado principal e ACS Income 2018, estado CA, via folktables. O alvo e `PINCP`; linhas com `PINCP <= 0` ou nao finito sao removidas, e a contagem removida fica em `data_metadata.json`. O grupo e `z = (RAC1P != 1)`. A lista de features vem de `ACSIncome.features` e o carregador falha se `PINCP` aparecer nela, evitando vazamento.

@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -198,7 +198,7 @@ def main():
     parser.add_argument("--models", default=",".join(MANIFEST["models"]))
     parser.add_argument("--num-samples", type=int, default=ACS_NUM_SAMPLES)
     parser.add_argument("--n-iters", type=int, default=MANIFEST["n_iters"])
-    parser.add_argument("--out-dir", default=str(ROOT / "reward_ablation_round2" / "output_full_10_29"))
+    parser.add_argument("--out-dir", default=str(ROOT / "experiments" / "acsincome_round2" / "reproduction"))
     args = parser.parse_args()
     seeds = parse_seeds(args.seeds)
     models = [model.strip() for model in args.models.split(",") if model.strip()]

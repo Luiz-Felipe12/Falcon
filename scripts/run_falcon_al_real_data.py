@@ -40,6 +40,7 @@ sys.path.append(os.path.join(script_dir, '..', 'src'))
 
 from falcon import Combined
 from utils import model_training, fairness_metrics, load_dataset, _has_aif360_datasets
+from data_paths import get_data_root
 
 
 # ============================================================
@@ -67,7 +68,9 @@ def load_acs(task: str, state: str = "CA", num_samples: int = 30_000) -> tuple:
     assert task in task_map, f"task deve ser um de {list(task_map.keys())}"
 
     print(f"[LOAD] ACS-{task} | estado={state} | amostras={num_samples}")
-    ds = ACSDataSource(survey_year='2018', horizon='1-Year', survey='person')
+    ds = ACSDataSource(
+        survey_year='2018', horizon='1-Year', survey='person', root_dir=str(get_data_root())
+    )
     raw = ds.get_data(states=[state], download=True)
     X, y, g = task_map[task].df_to_numpy(raw)
 
@@ -92,7 +95,7 @@ def load_compas(num_samples: int = None) -> tuple:
     Atributo protegido: raça (1 = African-American, 0 = outros).
     """
     # --- tentativa 1: aif360 ---
-    if _has_aif360_datasets:
+    if _has_aif360_datasets and not os.environ.get("FALCON_DATA_DIR"):
         try:
             data, label, z, *_ = load_dataset('COMPAS')
             y = (label != 0).astype(int)
@@ -109,13 +112,13 @@ def load_compas(num_samples: int = None) -> tuple:
     # --- tentativa 2: CSV local ou download ---
     import urllib.request
     csv_candidates = [
-        os.path.join(script_dir, '..', 'data', 'compas', 'compas-scores-two-years.csv'),
-        os.path.join(script_dir, '..', 'data', 'compas-scores-two-years.csv'),
+        os.path.join(get_data_root(), 'compas', 'compas-scores-two-years.csv'),
+        os.path.join(get_data_root(), 'compas-scores-two-years.csv'),
     ]
     csv_path = next((p for p in csv_candidates if os.path.exists(p)), None)
 
     if csv_path is None:
-        dest_dir = os.path.abspath(os.path.join(script_dir, '..', 'data', 'compas'))
+        dest_dir = os.path.abspath(os.path.join(get_data_root(), 'compas'))
         os.makedirs(dest_dir, exist_ok=True)
         csv_path = os.path.join(dest_dir, 'compas-scores-two-years.csv')
         url = "https://raw.githubusercontent.com/propublica/compas-analysis/master/compas-scores-two-years.csv"

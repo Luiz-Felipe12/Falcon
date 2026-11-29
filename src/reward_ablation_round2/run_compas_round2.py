@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -96,7 +96,7 @@ def run_one(seed, split, method, variant, n_iters, static_best, static_none, sta
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out-dir", default=str(ROOT / "reward_ablation_round2" / "output_compas_10_29"))
+    parser.add_argument("--out-dir", default=str(ROOT / "experiments" / "compas_v3" / "reproduction"))
     parser.add_argument("--num-samples", type=int, default=10000)
     parser.add_argument("--n-iters", type=int, default=500)
     args = parser.parse_args()
