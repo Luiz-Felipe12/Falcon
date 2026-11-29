@@ -1,0 +1,81 @@
+# Python caches and test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments and local configuration
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+!.env.example
+
+# Jupyter and editor files
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Local datasets and duplicated data copies
+data/
+scripts/data/
+*.parquet
+*.feather
+
+# Execution logs and temporary files
+logs/
+scripts/logs/
+*.log
+*.tmp
+*.temp
+*.bak
+
+# Generated experiment outputs
+reward_ablation/output_*/
+!reward_ablation/output_round1/
+reward_ablation/output_round1/per_seed.csv
+
+# Auxiliary analysis raw/large/smoke outputs (keep small summaries versioned)
+decomposition_analysis/output/baseline_static_individual_*.csv
+decomposition_analysis/output/multiseed_20261008/individual.csv.gz
+decomposition_analysis/output/multiseed_20261008/per_seed.csv
+decomposition_analysis/output/multiseed_20261008/phase1_paired.csv
+decomposition_analysis/output/multiseed_20261008/phase2_per_seed.csv
+followup_tests/output_race_smoke/
+regression_pilot/smoke_output/
+regression_pilot/smoke_output2/
+
+# Superseded and verification round-2 outputs
+reward_ablation_round2/output_10_19/
+reward_ablation_round2/output_full_10_29/
+reward_ablation_round2/output_static_10_29/
+reward_ablation_round2/output_compas_10_29/
+reward_ablation_round2/output_compas_10_29_v2/
+reward_ablation_round2/output_acs_seed10_verify/
+reward_ablation_round2/output_acs_seed10_frozen_regression/
+reward_ablation_round2/output_compas_seed10_verify/
+
+# Frozen round-2 outputs: version small final artifacts, ignore large raw/cell CSVs
+reward_ablation_round2/output_full_10_29_v2/cells/
+reward_ablation_round2/output_full_10_29_v2/per_seed.csv
+reward_ablation_round2/output_full_10_29_v2/per_seed_enriched.csv
+reward_ablation_round2/output_full_10_29_v2/__pycache__/
+reward_ablation_round2/output_compas_10_29_v3/cells/
+reward_ablation_round2/output_compas_10_29_v3/per_seed.csv
+reward_ablation_round2/output_compas_10_29_v3/per_seed_enriched.csv
+reward_ablation_round2/output_compas_10_29_v3/__pycache__/
+
+# Generated analysis artifacts outside the validated final output
+results/
+experimento_mab_*.csv
+
+# Archives and generated bundles
+*.zip
+*.tar
+*.tar.gz
